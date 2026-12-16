@@ -17,6 +17,11 @@ const {
 } = require('../controllers/vendorController');
 const { chatHandlers } = require('../controllers/chatController');
 const { registerVendorToken, unregister } = require('../controllers/pushController');
+const {
+  listMyDocuments,
+  saveMyDocument,
+  getMyDocumentImage,
+} = require('../controllers/vendorDocumentController');
 
 const router = express.Router();
 const chat = chatHandlers('vendor');
@@ -34,6 +39,14 @@ router.patch('/location', updateLocation);
 // Push registration for the partner handset — the loud job-offer channel.
 router.post('/push/register', registerVendorToken);
 router.post('/push/unregister', unregister);
+
+// KYC documents. A base64 photo is far bigger than express.json's 100kb
+// default, so these two routes get their own parser rather than raising the
+// limit for every endpoint in the app.
+const documentBody = express.json({ limit: '12mb' });
+router.get('/documents', listMyDocuments);
+router.put('/documents/:type', documentBody, saveMyDocument);
+router.get('/documents/:type/:side', getMyDocumentImage);
 
 router.get('/offers', listOffers);
 router.post('/offers/:orderId/accept', acceptOffer);

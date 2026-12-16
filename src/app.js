@@ -24,7 +24,16 @@ const pushRoutes = require('./routes/pushRoutes');
 const app = express();
 
 app.use(cors({ origin: process.env.CORS_ORIGIN === '*' ? true : process.env.CORS_ORIGIN?.split(',') }));
-app.use(express.json());
+// The KYC document routes carry a base64 photo and mount their own parser
+// with a larger ceiling (see routes/vendorRoutes.js). This default parser
+// must not touch them, or it rejects the body with 413 before they run —
+// and raising the limit for every endpoint in the app is a needless target.
+const jsonParser = express.json();
+app.use((req, res, next) => {
+  if (/^\/api\/vendor\/documents\//.test(req.path)) return next();
+  if (/^\/api\/admin\/onboarding\/[^/]+\/documents\//.test(req.path)) return next();
+  return jsonParser(req, res, next);
+});
 
 app.get('/health', (req, res) => res.json({ ok: true }));
 

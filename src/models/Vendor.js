@@ -17,7 +17,22 @@ const vendorSchema = new mongoose.Schema(
     },
     skills: { type: [String], default: [] },
     serviceAreas: { type: [String], default: [] },
+    // Set by an admin once the KYC documents pass review. Dispatch only
+    // offers jobs to verified partners.
     verified: { type: Boolean, default: false },
+    // Summary of the partner's document review, kept on the Vendor so the
+    // onboarding queue and the partner's own home screen can read the state
+    // without loading any image bytes (those live in VendorDocument).
+    kyc: {
+      status: {
+        type: String,
+        enum: ['not_started', 'incomplete', 'submitted', 'approved', 'rejected'],
+        default: 'not_started',
+      },
+      submittedAt: { type: Date, default: null },
+      reviewedAt: { type: Date, default: null },
+      rejectionReason: { type: String, default: '' },
+    },
     active: { type: Boolean, default: true },
     online: { type: Boolean, default: false },
     rating: { type: Number, default: 5, min: 0, max: 5 },

@@ -1,5 +1,12 @@
 const express = require('express');
 const { broadcast } = require('../controllers/adminBroadcastController');
+const {
+  listOnboarding,
+  getOnboarding,
+  reviewOnboarding,
+  getVendorDocumentImage,
+  saveVendorDocument,
+} = require('../controllers/vendorDocumentController');
 const { requireAdmin } = require('../middleware/adminAuth');
 
 const { login, me } = require('../controllers/adminAuthController');
@@ -108,6 +115,15 @@ router.get('/sos-fixes', listSosFixes);
 router.post('/sos-fixes', createSosFix);
 router.patch('/sos-fixes/:id', updateSosFix);
 router.delete('/sos-fixes/:id', deleteSosFix);
+
+// Partner onboarding review — the KYC queue.
+router.get('/onboarding', listOnboarding);
+router.get('/onboarding/:vendorId', getOnboarding);
+router.get('/onboarding/:vendorId/documents/:type/:side', getVendorDocumentImage);
+// Uploading on a partner's behalf carries a base64 photo, so it needs the
+// larger body parser the default one in app.js cannot give it.
+router.put('/onboarding/:vendorId/documents/:type', express.json({ limit: '12mb' }), saveVendorDocument);
+router.patch('/onboarding/:vendorId', reviewOnboarding);
 
 router.post('/broadcast', broadcast);
 
