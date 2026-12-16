@@ -3,6 +3,7 @@ const Order = require('../models/Order');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { serializeVendor } = require('./vendorAuthController');
 const { RING_WINDOW_MS, ACTIVE_JOB_STATUSES, offerWaitingTowsTo } = require('../services/dispatch');
+const { sendTo, CHANNEL } = require('../services/push');
 
 // A towing partner's unfinished job, if any — while it exists they get no
 // new requests (one tow at a time).
@@ -136,6 +137,16 @@ const acceptOffer = asyncHandler(async (req, res) => {
       return res.status(409).json({ message: 'Finish your current tow first — new requests appear once it is completed.' });
     }
   }
+  // The customer has been watching a 'finding your nearest Battery Boy'
+  // screen since they booked — this is the update they are waiting for.
+  sendTo({
+    userId: order.userId,
+    title: 'Partner assigned',
+    body: 'A Battery Boy partner accepted your booking and is on the way.',
+    data: { type: 'order_assigned', orderId: String(order._id) },
+    channelId: CHANNEL.orders,
+  }).catch((err) => console.error('[push] assigned notice failed:', err.message));
+
   res.json({ order });
 });
 
@@ -198,6 +209,25 @@ const updateJobStatus = asyncHandler(async (req, res) => {
   if (status === 'completed') {
     await Vendor.findByIdAndUpdate(req.vendorId, { $inc: { completedJobs: 1 } });
     await offerWaitingTowsTo(req.vendorId).catch((err) => console.error('[dispatch] offerWaitingTowsTo failed:', err));
+  }
+
+  // Keep the customer informed at each step so they are not refreshing the
+  // tracking screen to find out whether anyone is actually coming.
+  const CUSTOMER_NOTICE = {
+    on_way: ['Partner on the way', 'Your Battery Boy partner has started towards you.'],
+    arrived: ['Partner has arrived', 'Your partner is at the location — share your OTP to begin.'],
+    in_progress: ['Work started', 'Your partner has started work on your vehicle.'],
+    completed: ['Job completed', 'Your Battery Boy service is complete. Thanks for riding with us!'],
+  };
+  const notice = CUSTOMER_NOTICE[status];
+  if (notice) {
+    sendTo({
+      userId: order.userId,
+      title: notice[0],
+      body: notice[1],
+      data: { type: 'order_status', status, orderId: String(order._id) },
+      channelId: CHANNEL.orders,
+    }).catch((err) => console.error('[push] status notice failed:', err.message));
   }
 
   res.json({ order });

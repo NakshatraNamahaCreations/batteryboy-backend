@@ -63,9 +63,12 @@ const getOrder = asyncHandler(async (req, res) => {
 });
 
 // POST /api/orders
-// { services, vehicleId?, batteryId?, addressId, date, slotId, slot, night, couponCode?, paymentMethod? }
+// { services, vehicleId?, vehicleLabel?, batteryId?, addressId, date, slotId, slot, night, couponCode?, paymentMethod? }
+// vehicleLabel is the free-text make/model the customer picked in the booking
+// flow. It is only used when they have no saved Vehicle, so the admin panel
+// still shows which vehicle the job is for instead of a blank cell.
 const createOrder = asyncHandler(async (req, res) => {
-  const { services, vehicleId, batteryId, addressId, date, slotId, slot, night, couponCode, paymentMethod, drop } = req.body;
+  const { services, vehicleId, vehicleLabel: vehicleLabelInput, batteryId, addressId, date, slotId, slot, night, couponCode, paymentMethod, drop } = req.body;
 
   if (!Array.isArray(services) || services.length === 0) {
     return res.status(400).json({ message: 'services must be a non-empty array' });
@@ -95,7 +98,9 @@ const createOrder = asyncHandler(async (req, res) => {
     services,
     serviceLabel: serviceLabel(services),
     vehicleId: vehicle?._id ?? null,
-    vehicleLabel: vehicle ? `${vehicle.make} ${vehicle.model}` : '',
+    vehicleLabel: vehicle
+      ? `${vehicle.make} ${vehicle.model}`
+      : (typeof vehicleLabelInput === 'string' ? vehicleLabelInput.trim().slice(0, 100) : ''),
     batteryId: battery?._id ?? null,
     batteryLabel: battery ? `${battery.brand} ${battery.model}` : '',
     addressId: address._id,

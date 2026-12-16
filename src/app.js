@@ -19,6 +19,7 @@ const adminRoutes = require('./routes/adminRoutes');
 const vendorRoutes = require('./routes/vendorRoutes');
 const partnerBusinessRoutes = require('./routes/partnerBusinessRoutes');
 const sosRoutes = require('./routes/sosRoutes');
+const pushRoutes = require('./routes/pushRoutes');
 
 const app = express();
 
@@ -44,6 +45,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/vendor', vendorRoutes);
 app.use('/api/partner-businesses', partnerBusinessRoutes);
 app.use('/api/sos', sosRoutes);
+app.use('/api/push', pushRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

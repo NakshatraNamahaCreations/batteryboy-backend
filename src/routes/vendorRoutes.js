@@ -16,6 +16,7 @@ const {
   getEarningsRange,
 } = require('../controllers/vendorController');
 const { chatHandlers } = require('../controllers/chatController');
+const { registerVendorToken, unregister } = require('../controllers/pushController');
 
 const router = express.Router();
 const chat = chatHandlers('vendor');
@@ -29,6 +30,10 @@ router.get('/me', getMe);
 router.patch('/me', updateMe);
 router.patch('/status', setStatus);
 router.patch('/location', updateLocation);
+
+// Push registration for the partner handset — the loud job-offer channel.
+router.post('/push/register', registerVendorToken);
+router.post('/push/unregister', unregister);
 
 router.get('/offers', listOffers);
 router.post('/offers/:orderId/accept', acceptOffer);

@@ -1,4 +1,5 @@
 const express = require('express');
+const { broadcast } = require('../controllers/adminBroadcastController');
 const { requireAdmin } = require('../middleware/adminAuth');
 
 const { login, me } = require('../controllers/adminAuthController');
@@ -107,5 +108,7 @@ router.get('/sos-fixes', listSosFixes);
 router.post('/sos-fixes', createSosFix);
 router.patch('/sos-fixes/:id', updateSosFix);
 router.delete('/sos-fixes/:id', deleteSosFix);
+
+router.post('/broadcast', broadcast);
 
 module.exports = router;

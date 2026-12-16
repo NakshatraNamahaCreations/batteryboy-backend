@@ -14,6 +14,7 @@
 const Order = require('../models/Order');
 const Vendor = require('../models/Vendor');
 const Address = require('../models/Address');
+const { sendTo, CHANNEL } = require('./push');
 
 const RING_RADII_KM = [4, 8, 12];
 const RING_WINDOW_MS = 30 * 1000;
@@ -100,6 +101,21 @@ async function runRing(orderId, center, ringNumber) {
   console.log(
     `[dispatch] order ${orderId} ring ${ringNumber} (${radiusKm}km): offered to ${newVendorIds.length} new partner(s), ${order.dispatch.offeredVendorIds.length} total`,
   );
+
+  // Ring the handset of every partner this ring newly reached. Fire-and-forget
+  // on purpose: dispatch must not stall or fail because FCM is slow or a
+  // token is dead, and the partner app still polls /offers as a fallback.
+  const offerLabel = (order.services || []).join(', ') || 'New job';
+  newVendorIds.forEach((vendorId) => {
+    sendTo({
+      vendorId,
+      title: 'New job request',
+      body: `${offerLabel} — tap to view and accept`,
+      data: { type: 'job_offer', orderId: String(orderId) },
+      channelId: CHANNEL.jobOffer,
+      loud: true,
+    }).catch((err) => console.error('[dispatch] job-offer push failed:', err.message));
+  });
 
   setTimeout(() => {
     runRing(orderId, center, ringNumber + 1).catch((err) => console.error(`[dispatch] ring escalation failed for ${orderId}:`, err));
