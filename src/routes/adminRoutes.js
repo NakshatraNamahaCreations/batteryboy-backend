@@ -1,5 +1,5 @@
 const express = require('express');
-const { broadcast } = require('../controllers/adminBroadcastController');
+const { broadcast, getBroadcastContext } = require('../controllers/adminBroadcastController');
 const {
   listOnboarding,
   getOnboarding,
@@ -125,6 +125,7 @@ router.get('/onboarding/:vendorId/documents/:type/:side', getVendorDocumentImage
 router.put('/onboarding/:vendorId/documents/:type', express.json({ limit: '12mb' }), saveVendorDocument);
 router.patch('/onboarding/:vendorId', reviewOnboarding);
 
+router.get('/broadcast', getBroadcastContext);
 router.post('/broadcast', broadcast);
 
 module.exports = router;
