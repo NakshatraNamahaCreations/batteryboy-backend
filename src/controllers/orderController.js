@@ -5,7 +5,7 @@ const Address = require('../models/Address');
 const Coupon = require('../models/Coupon');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { computePrice, serviceLabel } = require('../utils/pricing');
-const { startDispatch, offerWaitingTowsTo } = require('../services/dispatch');
+const { startDispatch, offerWaitingJobsTo } = require('../services/dispatch');
 const { resolveTowing } = require('../services/towing');
 const { applyCancellation } = require('../services/cancellation');
 const { makeInvoiceNo, makeServiceOtp } = require('../utils/orderCodes');
@@ -152,7 +152,7 @@ const cancelOrder = asyncHandler(async (req, res) => {
   const freedVendorId = order.vendorId;
   applyCancellation(order, { by: 'customer', reason: req.body?.reason });
   await order.save();
-  if (freedVendorId) await offerWaitingTowsTo(freedVendorId).catch((err) => console.error('[dispatch] offerWaitingTowsTo failed:', err));
+  if (freedVendorId) await offerWaitingJobsTo(freedVendorId).catch((err) => console.error('[dispatch] offerWaitingJobsTo failed:', err));
   await order.populate([{ path: 'vendorId', select: VENDOR_PUBLIC_FIELDS }, { path: 'addressId', select: 'label line1 line2 lat lng' }]);
   res.json({ order });
 });

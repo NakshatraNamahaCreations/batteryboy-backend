@@ -3,7 +3,7 @@ const Vendor = require('../models/Vendor');
 const Address = require('../models/Address');
 const User = require('../models/User');
 const { asyncHandler } = require('../utils/asyncHandler');
-const { vendorTypeFilterFor, offerWaitingTowsTo, ACTIVE_JOB_STATUSES } = require('../services/dispatch');
+const { vendorTypeFilterFor, offerWaitingJobsTo, ACTIVE_JOB_STATUSES } = require('../services/dispatch');
 
 // A partner can be (re)assigned until work starts at the spot.
 const ASSIGNABLE_STATUSES = ['searching', 'pending', 'assigned', 'on_way'];
@@ -172,7 +172,7 @@ const updateBooking = asyncHandler(async (req, res) => {
     if (update.date !== undefined) current.date = update.date;
     if (update.slot !== undefined) current.slot = update.slot;
     await current.save();
-    if (current.vendorId) await offerWaitingTowsTo(current.vendorId._id || current.vendorId).catch((err) => console.error('[dispatch] offerWaitingTowsTo failed:', err));
+    if (current.vendorId) await offerWaitingJobsTo(current.vendorId._id || current.vendorId).catch((err) => console.error('[dispatch] offerWaitingJobsTo failed:', err));
     await current.populate([{ path: 'userId', select: 'name phone' }, { path: 'vendorId', select: 'name phone' }]);
     return res.json({ booking: current });
   }
@@ -191,9 +191,11 @@ const updateBooking = asyncHandler(async (req, res) => {
       if (!booking) return res.status(404).json({ message: 'Booking not found' });
       if (!vendor) return res.status(404).json({ message: 'Partner not found' });
       if (!vendor.active) return res.status(400).json({ message: `${vendor.name || 'This partner'} is deactivated.` });
-      // Towing partners take one tow at a time (same rule as dispatch).
-      if (vendor.vendorType === 'towing_provider' && (await Order.exists({ vendorId: vendor._id, status: { $in: ACTIVE_JOB_STATUSES }, _id: { $ne: current._id } }))) {
-        return res.status(400).json({ message: `${vendor.name || 'This partner'} is already on another tow. Assign a free towing partner.` });
+      // One job at a time, for every partner type — the same rule dispatch
+      // and the partner app enforce. Assigning by hand must not be the hole
+      // in it: a partner already out on a call cannot be in two places.
+      if (await Order.exists({ vendorId: vendor._id, status: { $in: ACTIVE_JOB_STATUSES }, _id: { $ne: current._id } })) {
+        return res.status(400).json({ message: `${vendor.name || 'This partner'} is already on another job. Assign a free partner.` });
       }
       const isTow = booking.services.includes('towing');
       if (isTow !== (vendor.vendorType === 'towing_provider')) {
@@ -210,9 +212,9 @@ const updateBooking = asyncHandler(async (req, res) => {
     .populate('userId', 'name phone')
     .populate('vendorId', 'name phone');
   if (!booking) return res.status(404).json({ message: 'Booking not found' });
-  // A towing partner taken off this job is free again — show them waiting tows.
+  // A partner taken off this job is free again — show them waiting jobs.
   if (req.body.vendorId !== undefined && previousVendorId && String(previousVendorId) !== String(req.body.vendorId || '')) {
-    await offerWaitingTowsTo(previousVendorId).catch((err) => console.error('[dispatch] offerWaitingTowsTo failed:', err));
+    await offerWaitingJobsTo(previousVendorId).catch((err) => console.error('[dispatch] offerWaitingJobsTo failed:', err));
   }
   res.json({ booking });
 });

@@ -23,8 +23,9 @@ const SWEEP_INTERVAL_MS = 20 * 1000;
 // A job a partner has accepted and not yet finished.
 const ACTIVE_JOB_STATUSES = ['assigned', 'on_way', 'arrived', 'in_progress'];
 
-// A tow truck handles one tow at a time: towing partners with an unfinished
-// job get no new offers until it's completed (or cancelled).
+// A partner handles one job at a time: anyone holding an unfinished job gets
+// no new offers until it is completed (or cancelled). Dispatch is where this
+// has to live — skip a busy partner here and they are never even rung.
 async function busyVendorIds() {
   return Order.distinct('vendorId', { status: { $in: ACTIVE_JOB_STATUSES }, vendorId: { $ne: null } });
 }
@@ -36,8 +37,7 @@ function vendorTypeFilterFor(services) {
 }
 
 async function findNearbyVendorIds({ lng, lat, radiusKm, excludeIds, services }) {
-  const isTow = (services || []).includes('towing');
-  const busy = isTow ? await busyVendorIds() : [];
+  const busy = await busyVendorIds();
   const vendors = await Vendor.find({
     online: true,
     verified: true,
@@ -145,20 +145,23 @@ async function sweepStalledDispatches() {
   }
 }
 
-// The moment a towing partner is free (finished or lost their job, or just
-// went on duty), offer them tows already waiting nearby that skipped them
-// while they were busy — instead of making both wait for the next sweep.
-async function offerWaitingTowsTo(vendorId) {
+// The moment a partner is free (finished or lost their job, or just went on
+// duty), offer them the jobs already waiting nearby that skipped them while
+// they were busy — instead of making both wait for the next sweep.
+async function offerWaitingJobsTo(vendorId) {
   const vendor = await Vendor.findById(vendorId);
-  if (!vendor || vendor.vendorType !== 'towing_provider' || !vendor.online || !vendor.verified || !vendor.active) return 0;
+  if (!vendor || !vendor.online || !vendor.verified || !vendor.active) return 0;
   const [lng, lat] = vendor.location?.coordinates || [0, 0];
   if (!lng && !lat) return 0;
   if (await Order.exists({ vendorId: vendor._id, status: { $in: ACTIVE_JOB_STATUSES } })) return 0;
   const maxKm = RING_RADII_KM[RING_RADII_KM.length - 1];
+  // A tow truck cannot fit a battery and vice versa, so each partner is only
+  // shown the half of the queue they can actually serve.
+  const isTow = vendor.vendorType === 'towing_provider';
   const waiting = await Order.find({
     status: 'searching',
     vendorId: null,
-    services: 'towing',
+    services: isTow ? 'towing' : { $ne: 'towing' },
     'dispatch.offeredVendorIds': { $ne: vendor._id },
     'dispatch.declinedVendorIds': { $ne: vendor._id },
   })
@@ -187,4 +190,4 @@ function startDispatchSweeper() {
   }, SWEEP_INTERVAL_MS);
 }
 
-module.exports = { startDispatch, startDispatchSweeper, vendorTypeFilterFor, offerWaitingTowsTo, ACTIVE_JOB_STATUSES, RING_RADII_KM, RING_WINDOW_MS };
+module.exports = { startDispatch, startDispatchSweeper, vendorTypeFilterFor, offerWaitingJobsTo, ACTIVE_JOB_STATUSES, RING_RADII_KM, RING_WINDOW_MS };
